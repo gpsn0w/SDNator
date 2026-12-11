@@ -1,0 +1,28 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, name: sdnator-windows-x64.exe }
+          - { os: macos-latest,   name: sdnator-macos-arm64 }
+          - { os: ubuntu-latest,  name: sdnator-linux-x64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install . pyinstaller
+      - run: pyinstaller --onefile --name sdnator --collect-submodules rich scripts/entry.py
+      - shell: bash
+        run: |
+          src=dist/sdnator; [ -f dist/sdnator.exe ] && src=dist/sdnator.exe
+          mv "$src" "dist/${{ matrix.name }}"
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/${{ matrix.name }}
