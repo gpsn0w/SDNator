@@ -42,13 +42,23 @@ SDNator_Rescue_2026-12-11_1530/
 
 ## Install
 
-**Ready-made binaries** (no Python needed): download from [Releases](https://github.com/gpsn0w/SDNator/releases).
+One line. No Python, no dependencies: a single small program.
 
-**With Python 3.9+:**
+**macOS / Linux**
 
 ```bash
-pip install git+https://github.com/gpsn0w/SDNator
+curl -fsSL https://raw.githubusercontent.com/gpsn0w/SDNator/main/install.sh | sh
 ```
+
+**Windows** (PowerShell)
+
+```powershell
+irm https://raw.githubusercontent.com/gpsn0w/SDNator/main/install.ps1 | iex
+```
+
+On Windows the installer offers to start SDNator as administrator right away.
+You can also download the program yourself from [Releases](https://github.com/gpsn0w/SDNator/releases)
+(Windows / macOS / Linux, Intel and ARM).
 
 ## Use
 
@@ -64,7 +74,7 @@ Running `sdnator` with no arguments starts the **guided mode**, which walks you 
 
 Commands for power users:
 
-```bash
+```text
 sdnator list                       # removable cards (--all for every disk)
 sdnator image /dev/rdisk4 card.img # rescue image, resumable, --fast skips pass 2
 sdnator analyze card.img           # diagnosis only, read-only
@@ -86,12 +96,14 @@ Device names: Windows `\\.\PhysicalDrive2`, macOS `/dev/rdisk4`, Linux `/dev/sdb
 
 ## Development
 
+Written in Go with no external dependencies.
+
 ```bash
-pip install -e . pytest
-pytest
+go test ./...
+go build -o sdnator .
 ```
 
-The tests build FAT32 card images, damage them in several ways (lost MBR, destroyed boot sector, every boot sector gone), then check that recovery is byte-exact and that the repaired image mounts again.
+The tests build FAT32 card images and damage them in several ways (lost MBR, destroyed boot sector, every boot sector gone). They then check that recovery is byte-exact and that repair makes the image readable again.
 
 ## License
 

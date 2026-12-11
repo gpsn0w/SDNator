@@ -18,11 +18,21 @@
 
 ## Инсталиране
 
-Готови програми за Windows, macOS и Linux има в [Releases](https://github.com/gpsn0w/SDNator/releases). Ако имаш Python 3.9+:
+С един ред. Без Python и без нищо друго: една малка програма.
+
+**macOS / Linux**
 
 ```bash
-pip install git+https://github.com/gpsn0w/SDNator
+curl -fsSL https://raw.githubusercontent.com/gpsn0w/SDNator/main/install.sh | sh
 ```
+
+**Windows** (PowerShell)
+
+```powershell
+irm https://raw.githubusercontent.com/gpsn0w/SDNator/main/install.ps1 | iex
+```
+
+На Windows инсталаторът предлага веднага да пусне SDNator като администратор. Програмата може да се свали и ръчно от [Releases](https://github.com/gpsn0w/SDNator/releases).
 
 ## Стартиране
 

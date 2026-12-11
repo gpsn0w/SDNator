@@ -1,8 +1,7 @@
-__pycache__/
-*.egg-info/
-build/
+/sdnator
+/sdnator.exe
+/sdnator-test*
 dist/
-.pytest_cache/
 *.img
 *.map.json
 SDNator_Rescue_*/

@@ -8,8 +8,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - run: pip install -e . pytest
-      - run: pytest -q
-      - run: sdnator --version
+      - uses: actions/setup-go@v5
+        with: { go-version: stable }
+      - run: go vet ./...
+      - run: go test -v ./...
+      - run: go build -o sdnator-test . && ./sdnator-test version
+        shell: bash
