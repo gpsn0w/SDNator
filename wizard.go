@@ -173,7 +173,9 @@ func wizard() error {
 			if err != nil {
 				return err
 			}
-			reportRepair(ApplyRepair(src, rr, fixes, out))
+			var res RepairResult
+			gracefully(func() { res = ApplyRepair(src, rr, fixes, out) })
+			reportRepair(res)
 			giveBackOwnership(out)
 		}
 	}

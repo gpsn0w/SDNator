@@ -17,7 +17,17 @@ var version = "dev"
 
 var interrupted atomic.Bool
 
+// graceful > 0 while a long job that can stop cleanly (imaging, carving, writing
+// the repair) is running. Outside such a job Ctrl+C quits at once.
+var graceful atomic.Int32
+
 func stopRequested() bool { return interrupted.Load() }
+
+func gracefully(f func()) {
+	graceful.Add(1)
+	defer graceful.Add(-1)
+	f()
+}
 
 func usage() {
 	fmt.Println(`Usage:
@@ -45,12 +55,14 @@ func main() {
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt)
 	go func() {
-		<-sig
-		if interrupted.Load() {
-			os.Exit(130)
+		for range sig {
+			if interrupted.Load() || graceful.Load() == 0 {
+				fmt.Println(yellow("\n✖ Cancelled."))
+				os.Exit(130)
+			}
+			interrupted.Store(true)
+			fmt.Println(yellow("\n⏸  Stopping safely… (press Ctrl+C again to quit at once)"))
 		}
-		interrupted.Store(true)
-		fmt.Println(yellow("\n⏸  Stopping safely… (press Ctrl+C again to quit at once)"))
 	}()
 
 	args := os.Args[1:]
@@ -163,7 +175,9 @@ func runImage(src, out string, retries int, fast bool) (*ImageState, error) {
 	if im.Load() {
 		fmt.Println(cyan("↻ Resuming the earlier imaging run."))
 	}
-	if err := im.Run(fast, stopRequested); err != nil {
+	var runErr error
+	gracefully(func() { runErr = im.Run(fast, stopRequested) })
+	if err := runErr; err != nil {
 		return nil, err
 	}
 	p.Done()
@@ -243,9 +257,12 @@ func recoverVolumes(r *Reader, a *Analysis, out string, deleted bool) int {
 
 func runCarve(r *Reader, out string, types map[string]bool) *CarveStats {
 	p := NewProgress("Deep scan", r.Size)
-	st := Carve(r, filepath.Join(out, "Carved"), types, func(d, t int64, s *CarveStats) {
-		p.Update(d, cyan(fmt.Sprintf("%d found", s.Found)))
-	}, stopRequested)
+	var st *CarveStats
+	gracefully(func() {
+		st = Carve(r, filepath.Join(out, "Carved"), types, func(d, t int64, s *CarveStats) {
+			p.Update(d, cyan(fmt.Sprintf("%d found", s.Found)))
+		}, stopRequested)
+	})
 	p.Done()
 	fmt.Printf("%s  %s\n", green(fmt.Sprintf("  ✔ %d files (%s)", st.Found, human(st.Bytes))), dim(st.Summary()))
 	writeReport(out, "deep_scan", st)
@@ -338,6 +355,8 @@ func cmdRepair(args []string) error {
 		fmt.Println("Aborted, nothing written.")
 		return nil
 	}
-	reportRepair(ApplyRepair(pos[0], r, fixes, *bdir))
+	var res RepairResult
+	gracefully(func() { res = ApplyRepair(pos[0], r, fixes, *bdir) })
+	reportRepair(res)
 	return nil
 }
