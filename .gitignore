@@ -5,3 +5,4 @@ dist/
 *.img
 *.map.json
 SDNator_Rescue_*/
+.DS_Store
