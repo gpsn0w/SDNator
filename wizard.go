@@ -1,6 +1,6 @@
 package main
 
-// Guided, step-by-step rescue: `sdnator` with no arguments.
+// Guided, step-by-step rescue: `sdsaver` with no arguments.
 
 import (
 	"encoding/json"
@@ -28,7 +28,7 @@ func wizardOut() string {
 	if d := filepath.Join(base, "Desktop"); dirExists(d) {
 		base = d
 	}
-	return filepath.Join(base, time.Now().Format("SDNator_Rescue_2006-01-02_1504"))
+	return filepath.Join(base, time.Now().Format("SDSaver_Rescue_2006-01-02_1504"))
 }
 
 func dirExists(p string) bool {

@@ -294,7 +294,7 @@ func MBRTypeFor(fs string) byte {
 func BuildFAT32Boot(total, hidden, reserved, fatsz, spc, nfats, rootClus int64, label string) []byte {
 	b := make([]byte, 512)
 	copy(b, []byte{0xEB, 0x58, 0x90})
-	copy(b[3:], "SDNATOR ")
+	copy(b[3:], "SDSAVER ")
 	le.PutUint16(b[11:], 512)
 	b[13] = byte(spc)
 	le.PutUint16(b[14:], uint16(reserved))

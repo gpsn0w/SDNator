@@ -1,8 +1,8 @@
-/sdnator
-/sdnator.exe
-/sdnator-test*
+/sdsaver
+/sdsaver.exe
+/sdsaver-test*
 dist/
 *.img
 *.map.json
-SDNator_Rescue_*/
+SDSaver_Rescue_*/
 .DS_Store

@@ -1,6 +1,6 @@
 package main
 
-// Bulgarian is the default language; `--lang en` or SDNATOR_LANG=en gives
+// Bulgarian is the default language; `--lang en` or SDSAVER_LANG=en gives
 // English. The English text is the key, so a missing entry still reads fine.
 
 import (
@@ -33,7 +33,7 @@ func setLang(v string) {
 
 // pickLang applies the language setting and removes --lang from the arguments.
 func pickLang(args []string) []string {
-	setLang(os.Getenv("SDNATOR_LANG"))
+	setLang(os.Getenv("SDSAVER_LANG"))
 	var out []string
 	for i := 0; i < len(args); i++ {
 		switch a := args[i]; {
@@ -72,37 +72,37 @@ func errText(err error) string {
 }
 
 const usageEN = `Usage:
-  sdnator                          guided mode (recommended)
-  sdnator list [--all]             list removable cards (--all: every disk)
-  sdnator analyze <card|image>     diagnose why the card is RAW (read-only)
-  sdnator image <card> <file.img>  rescue image, resumable  [--retries N] [--fast]
-  sdnator recover <card|image>     extract files             [-o DIR] [--deleted] [--carve] [--no-fs] [--types jpg,Videos]
-  sdnator repair <card>            fix boot sector / partition table  [--yes] [--backup-dir DIR]
-  sdnator undo <card> <backup.bin> put back the sectors a repair has overwritten  [--yes]
-  sdnator version
+  sdsaver                          guided mode (recommended)
+  sdsaver list [--all]             list removable cards (--all: every disk)
+  sdsaver analyze <card|image>     diagnose why the card is RAW (read-only)
+  sdsaver image <card> <file.img>  rescue image, resumable  [--retries N] [--fast]
+  sdsaver recover <card|image>     extract files             [-o DIR] [--deleted] [--carve] [--no-fs] [--types jpg,Videos]
+  sdsaver repair <card>            fix boot sector / partition table  [--yes] [--backup-dir DIR]
+  sdsaver undo <card> <backup.bin> put back the sectors a repair has overwritten  [--yes]
+  sdsaver version
 
-Language: --lang bg | en  (or SDNATOR_LANG=en)
+Language: --lang bg | en  (or SDSAVER_LANG=en)
 Cards:  Windows \\.\PhysicalDrive2 · macOS /dev/rdisk4 · Linux /dev/sdb, /dev/mmcblk0`
 
 var bg = map[string]string{
 	usageEN: `Употреба:
-  sdnator                          стъпка по стъпка (препоръчително)
-  sdnator list [--all]             показва картите (--all: всички дискове)
-  sdnator analyze <карта|образ>    защо картата е RAW (само чете)
-  sdnator image <карта> <файл.img> копие на цялата карта, може да се продължи  [--retries N] [--fast]
-  sdnator recover <карта|образ>    изважда файловете         [-o ПАПКА] [--deleted] [--carve] [--no-fs] [--types jpg,Видео]
-  sdnator repair <карта>           поправя boot сектора / таблицата на дяловете  [--yes] [--backup-dir ПАПКА]
-  sdnator undo <карта> <копие.bin> връща секторите, които поправката е сменила  [--yes]
-  sdnator version
+  sdsaver                          стъпка по стъпка (препоръчително)
+  sdsaver list [--all]             показва картите (--all: всички дискове)
+  sdsaver analyze <карта|образ>    защо картата е RAW (само чете)
+  sdsaver image <карта> <файл.img> копие на цялата карта, може да се продължи  [--retries N] [--fast]
+  sdsaver recover <карта|образ>    изважда файловете         [-o ПАПКА] [--deleted] [--carve] [--no-fs] [--types jpg,Видео]
+  sdsaver repair <карта>           поправя boot сектора / таблицата на дяловете  [--yes] [--backup-dir ПАПКА]
+  sdsaver undo <карта> <копие.bin> връща секторите, които поправката е сменила  [--yes]
+  sdsaver version
 
-Език: --lang bg | en  (или SDNATOR_LANG=en)
+Език: --lang bg | en  (или SDSAVER_LANG=en)
 Карти:  Windows \\.\PhysicalDrive2 · macOS /dev/rdisk4 · Linux /dev/sdb, /dev/mmcblk0`,
 
 	// general
 	"   RAW SD card rescue · v%s · Made by gpsn0w & Claude":                               "   Спасяване на RAW SD карти · v%s · Made by gpsn0w & Claude",
 	"Raw disk access needs administrator rights. ":                                        "За директен достъп до картата трябват администраторски права. ",
-	"Run it again with sudo:  sudo sdnator":                                               "Пусни програмата със sudo:  sudo sdnator",
-	"Right-click Terminal / PowerShell → 'Run as administrator', then run sdnator again.": "Десен бутон върху Terminal / PowerShell → „Run as administrator“ и пусни sdnator пак.",
+	"Run it again with sudo:  sudo sdsaver":                                               "Пусни програмата със sudo:  sudo sdsaver",
+	"Right-click Terminal / PowerShell → 'Run as administrator', then run sdsaver again.": "Десен бутон върху Terminal / PowerShell → „Run as administrator“ и пусни sdsaver пак.",
 	"Cancelled.": "Прекъснато.",
 	"Stopping safely… (press Ctrl+C again to quit at once)":        "Спирам безопасно… (натисни пак Ctrl+C за незабавен изход)",
 	"Reading a card directly usually needs administrator rights. ": "Четенето на карта обикновено иска администраторски права. ",
@@ -213,8 +213,8 @@ var bg = map[string]string{
 	"parts of the recording are missing":                         "липсват части от записа",
 	"security camera / DVR signature":                            "формат на охранителна камера / DVR",
 	"This card is not broken: a security camera or DVR formatted it (%s). Computers cannot open that format, so they call it RAW.": "Картата не е развалена: форматирана е от охранителна камера или DVR (%s). Компютрите не отварят този формат и затова я показват като RAW.",
-	"SDNator cannot read this camera format by itself yet. Put the card back in the camera, or try the deep scan.":                 "SDNator още не може да чете формата на тази камера. Върни картата в камерата или пробвай дълбокото сканиране.",
-	"Sector 0 was overwritten, but the camera's video index is intact. `sdnator undo` can put sector 0 back from a repair backup.": "Сектор 0 е бил презаписан, но списъкът със записите е цял. Командата `sdnator undo` може да върне сектор 0 от резервното копие на поправката.",
+	"SDSaver cannot read this camera format by itself yet. Put the card back in the camera, or try the deep scan.":                 "SDSaver още не може да чете формата на тази камера. Върни картата в камерата или пробвай дълбокото сканиране.",
+	"Sector 0 was overwritten, but the camera's video index is intact. `sdsaver undo` can put sector 0 back from a repair backup.": "Сектор 0 е бил презаписан, но списъкът със записите е цял. Командата `sdsaver undo` може да върне сектор 0 от резервното копие на поправката.",
 
 	// diagnosis
 	"%s · %s · layout: %s · sector 0: %s":    "%s · %s · подредба: %s · сектор 0: %s",
@@ -257,7 +257,7 @@ var bg = map[string]string{
 	"Found a lost %s volume at sector %d via its backup copy. The partition table no longer points to it → repairable.":              "Намерих изгубен %s дял на сектор %d по резервното копие. Таблицата на дяловете вече не сочи към него → може да се поправи.",
 	"Every boot sector is gone, but both FAT tables survived. Rebuilt the FAT32 geometry (%s clusters, %d directory confirmations).": "Всички boot сектори ги няма, но двете FAT таблици са оцелели. Възстанових FAT32 (клъстери %s, потвърждения от папки: %d).",
 	"No filesystem structures found. Use the deep scan to pull photos, videos and documents out by their content.":                   "Няма следи от файлова система. Дълбокото сканиране може да извади снимки, видео и документи по съдържанието им.",
-	"NTFS volume: SDNator can restore its boot sector; files are pulled out with the deep scan.":                                     "NTFS дял: SDNator може да върне boot сектора му, а файловете се вадят с дълбокото сканиране.",
+	"NTFS volume: SDSaver can restore its boot sector; files are pulled out with the deep scan.":                                     "NTFS дял: SDSaver може да върне boot сектора му, а файловете се вадят с дълбокото сканиране.",
 	"%s could not be read during analysis — the flash is failing. Image the card before anything else.":                              "%s не се прочетоха при прегледа — паметта на картата умира. Първо направи пълно копие.",
 
 	// repair

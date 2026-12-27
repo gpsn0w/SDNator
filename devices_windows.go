@@ -93,5 +93,5 @@ func prepareWrite(path string) func() {
 }
 
 func elevationHint() string {
-	return T("Right-click Terminal / PowerShell → 'Run as administrator', then run sdnator again.")
+	return T("Right-click Terminal / PowerShell → 'Run as administrator', then run sdsaver again.")
 }

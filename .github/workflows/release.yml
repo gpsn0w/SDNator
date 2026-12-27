@@ -19,7 +19,7 @@ jobs:
             os=${t%/*}; arch=${t#*/}; ext=""; [ "$os" = windows ] && ext=.exe
             CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath \
               -ldflags "-s -w -X main.version=${GITHUB_REF_NAME#v}" \
-              -o "dist/sdnator-$os-$arch$ext" .
+              -o "dist/sdsaver-$os-$arch$ext" .
           done
           cd dist && sha256sum * > SHA256SUMS
       - uses: softprops/action-gh-release@v2
@@ -38,14 +38,14 @@ jobs:
       - name: curl | sh
         if: runner.os != 'Windows'
         run: |
-          SDNATOR_VERSION=${GITHUB_REF_NAME} sh install.sh
-          sdnator version
-          sudo sdnator list --all
+          SDSAVER_VERSION=${GITHUB_REF_NAME} sh install.sh
+          sdsaver version
+          sudo sdsaver list --all
       - name: irm | iex
         if: runner.os == 'Windows'
         shell: powershell
         run: |
-          $env:SDNATOR_VERSION = $env:GITHUB_REF_NAME
+          $env:SDSAVER_VERSION = $env:GITHUB_REF_NAME
           Get-Content -Raw install.ps1 | Invoke-Expression
-          sdnator version
-          sdnator list --all
+          sdsaver version
+          sdsaver list --all

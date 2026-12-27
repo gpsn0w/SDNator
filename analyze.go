@@ -347,9 +347,9 @@ func cameraCard(r *Reader, a *Analysis) bool {
 	a.add(LvlOK, "This card is not broken: a security camera or DVR formatted it (%s). Computers cannot open that format, so they call it RAW.", name)
 	switch {
 	case a.WFS == nil:
-		a.add(LvlWarn, "SDNator cannot read this camera format by itself yet. Put the card back in the camera, or try the deep scan.")
+		a.add(LvlWarn, "SDSaver cannot read this camera format by itself yet. Put the card back in the camera, or try the deep scan.")
 	case a.WFS.Version == "":
-		a.add(LvlWarn, "Sector 0 was overwritten, but the camera's video index is intact. `sdnator undo` can put sector 0 back from a repair backup.")
+		a.add(LvlWarn, "Sector 0 was overwritten, but the camera's video index is intact. `sdsaver undo` can put sector 0 back from a repair backup.")
 	}
 	return true
 }
@@ -451,7 +451,7 @@ func Analyze(r *Reader, scanLimit int64) *Analysis {
 	}
 	for _, v := range a.Volumes {
 		if v.FsType == "NTFS" {
-			a.add(LvlInfo, "NTFS volume: SDNator can restore its boot sector; files are pulled out with the deep scan.")
+			a.add(LvlInfo, "NTFS volume: SDSaver can restore its boot sector; files are pulled out with the deep scan.")
 		}
 	}
 	a.BadBytes = r.BadBytes

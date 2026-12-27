@@ -1,4 +1,4 @@
-// SDNator — rescue data from RAW / broken SD cards and make them readable again.
+// SDSaver — rescue data from RAW / broken SD cards and make them readable again.
 package main
 
 import (
@@ -125,7 +125,7 @@ func cmdList(args []string) error {
 		rows = append(rows, []string{d.Path, human(d.Size), d.Model, d.Bus, strings.Join(d.Mountpoints, ", ")})
 	}
 	if len(rows) == 0 {
-		fmt.Println(yellow(T("No removable cards found.")) + T(" Insert the card, or try ") + bold("sdnator list --all"))
+		fmt.Println(yellow(T("No removable cards found.")) + T(" Insert the card, or try ") + bold("sdsaver list --all"))
 		return nil
 	}
 	table(T("Removable devices"), []string{T("Device"), T("Size"), T("Model"), T("Bus"), T("Mounted")}, rows)
@@ -200,7 +200,7 @@ func cmdImage(args []string) error {
 }
 
 func defaultOut() string {
-	return filepath.Join(".", time.Now().Format("SDNator_Rescue_2006-01-02_1504"))
+	return filepath.Join(".", time.Now().Format("SDSaver_Rescue_2006-01-02_1504"))
 }
 
 func recoverVolumes(r *Reader, a *Analysis, out string, deleted bool) int {
@@ -435,7 +435,7 @@ func reportRepair(res RepairResult) {
 		fmt.Println(green("✔ "+T("Card repaired.")) + T(" Eject and re-insert it. Old sectors backed up to ") + res.Backup)
 	case res.Partial:
 		fmt.Println(red("✖ "+T("The card kept only part of the changes.")) + T(" Put the old sectors back with:"))
-		fmt.Printf("    sdnator undo %s \"%s\"\n", res.Device, res.Backup)
+		fmt.Printf("    sdsaver undo %s \"%s\"\n", res.Device, res.Backup)
 	default:
 		fmt.Println(red("✖ "+T("The card did not keep the changes.")) + T(" It is exactly as it was before. The card or the reader is most likely locked read-only — copy your data off and replace the card."))
 	}
