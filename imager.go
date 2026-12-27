@@ -135,7 +135,7 @@ func (im *Imager) Run(fast bool, stop func() bool) error {
 				skip = min(skip*2, imgMaxSkip)
 			}
 			st.Pos = pos
-			im.progress(ImgProgress{pos, im.r.Size, sumRanges(st.Pending), "Pass 1/2 · fast copy"})
+			im.progress(ImgProgress{pos, im.r.Size, sumRanges(st.Pending), T("Pass 1/2 · fast copy")})
 			im.save(false)
 		}
 		st.Phase = 2
@@ -171,7 +171,9 @@ func (im *Imager) Run(fast bool, stop func() bool) error {
 				}
 				switch {
 				case data != nil:
-					f.WriteAt(data, pos)
+					if _, err := f.WriteAt(data, pos); err != nil {
+						return err
+					}
 					pos += n
 					done += n
 					blk = 64 << 10
@@ -184,7 +186,7 @@ func (im *Imager) Run(fast bool, stop func() bool) error {
 					done += n
 				}
 				st.Pending[0] = [2]int64{pos, end - pos}
-				im.progress(ImgProgress{done, max(total, 1), sumRanges(st.Bad), "Pass 2/2 · scraping bad areas"})
+				im.progress(ImgProgress{done, max(total, 1), sumRanges(st.Bad), T("Pass 2/2 · scraping bad areas")})
 				im.save(false)
 			}
 			st.Pending = st.Pending[1:]

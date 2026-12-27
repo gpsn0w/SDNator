@@ -49,7 +49,7 @@ const banner = `
 
 func printBanner() {
 	fmt.Println(bold(cyan(banner)))
-	fmt.Println(dim(fmt.Sprintf("   RAW SD card rescue · v%s · Made by gpsn0w & Claude", version)))
+	fmt.Println(dim(fmt.Sprintf(T("   RAW SD card rescue · v%s · Made by gpsn0w & Claude"), version)))
 	fmt.Println()
 }
 
@@ -66,12 +66,12 @@ func dot(level string) string {
 }
 
 func printFindings(a *Analysis) {
-	fmt.Printf("%s · %s · layout: %s · sector 0: %s\n", bold(a.Path), human(a.Size), bold(a.Layout), a.Sector0)
+	fmt.Printf(T("%s · %s · layout: %s · sector 0: %s")+"\n", bold(a.Path), human(a.Size), bold(T(a.Layout)), T(a.Sector0))
 	for _, f := range a.Findings {
 		fmt.Printf("  %s %s\n", dot(f.Level), f.Msg)
 	}
 	for _, v := range a.Volumes {
-		fmt.Printf("  %s %s at sector %d, %s %s\n", cyan("→"), bold(v.FsType), v.Start/Sector, human(v.Size), dim("("+v.Source+")"))
+		fmt.Printf("  %s "+T("%s at sector %d, %s %s")+"\n", cyan("→"), bold(v.FsType), v.Start/Sector, human(v.Size), dim("("+T(v.Source)+")"))
 	}
 }
 
@@ -147,17 +147,23 @@ func ask(q, def string) string {
 	return s
 }
 
+// askWord asks for the confirmation word before anything is written to a card.
+func askWord(what string) bool {
+	a := strings.ToUpper(ask(fmt.Sprintf(T("Type %s %s, or press Enter to skip"), red(T("REPAIR")), what), ""))
+	return a == "REPAIR" || a == "ПОПРАВИ" || a == "POPRAVI"
+}
+
 func confirm(q string, def bool) bool {
-	d := "y/N"
+	d := T("y/N")
 	if def {
-		d = "Y/n"
+		d = T("Y/n")
 	}
 	for {
 		a := strings.ToLower(ask(q, d))
 		switch a {
-		case "y", "yes", "d", "да", "da":
+		case "y", "yes", "d", "д", "да", "da":
 			return true
-		case "n", "no", "не", "ne":
+		case "n", "no", "н", "не", "ne":
 			return false
 		case strings.ToLower(d):
 			return def
@@ -208,7 +214,7 @@ func (p *Progress) draw() {
 		sp := float64(p.done) / el
 		speed = human(int64(sp)) + "/s"
 		if frac < 1 {
-			eta = "ETA " + (time.Duration(float64(p.total-p.done)/sp) * time.Second).Round(time.Second).String()
+			eta = T("ETA ") + (time.Duration(float64(p.total-p.done)/sp) * time.Second).Round(time.Second).String()
 		}
 	}
 	clear := "\r\x1b[2K"

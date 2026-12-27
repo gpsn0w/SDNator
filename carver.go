@@ -826,6 +826,7 @@ type CarveStats struct {
 	Found int
 	Bytes int64
 	ByExt map[string]int
+	Err   error `json:"-"`
 }
 
 func (c *CarveStats) Summary() string {
@@ -882,10 +883,12 @@ func Carve(r *Reader, outDir string, types map[string]bool, progress func(done, 
 				if res == nil || res.size <= 0 {
 					continue
 				}
-				if len(types) > 0 && !types[res.ext] && !types[category[res.ext]] {
+				if len(types) > 0 && !types[res.ext] && !types[category[res.ext]] && !types[T(category[res.ext])] {
 					break
 				}
-				saveCarved(r, outDir, abs, res, st)
+				if saveCarved(r, outDir, abs, res, st); st.Err != nil {
+					return st
+				}
 				skipUntil = abs + res.size
 				break
 			}
@@ -912,7 +915,7 @@ func saveCarved(r *Reader, outDir string, off int64, c *carved, st *CarveStats) 
 	if cat == "" {
 		cat = "Other"
 	}
-	dir := filepath.Join(outDir, cat, strings.ToUpper(c.ext))
+	dir := filepath.Join(outDir, T(cat), strings.ToUpper(c.ext))
 	os.MkdirAll(dir, 0o755)
 	stem := fmt.Sprintf("f%09d", off/Sector)
 	if c.date != "" {
@@ -921,11 +924,17 @@ func saveCarved(r *Reader, outDir string, off int64, c *carved, st *CarveStats) 
 	path := filepath.Join(dir, stem+"."+c.ext)
 	f, err := os.Create(path)
 	if err != nil {
+		st.Err = err
 		return
 	}
 	for p, left := off, c.size; left > 0; {
 		n := min(left, 8*mib)
-		f.Write(r.Read(p, int(n)))
+		if _, err := f.Write(r.Read(p, int(n))); err != nil {
+			f.Close()
+			os.Remove(path)
+			st.Err = err
+			return
+		}
 		p += n
 		left -= n
 	}

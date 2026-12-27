@@ -27,7 +27,7 @@ type Geometry struct {
 	ClusterSize  int64
 	ClusterCount int64
 	RootClus     int64
-	Votes        int
+	Votes        int // sub-directories that confirm ClusterSize; 0 = it is a guess
 }
 
 type Volume struct {
@@ -63,10 +63,12 @@ type Analysis struct {
 	Volumes    []*Volume
 	Findings   []Finding
 	BadBytes   int64
+	Foreign    string // a healthy filesystem this computer cannot mount
+	WFS        *WFS
 }
 
 func (a *Analysis) add(l, f string, args ...any) {
-	a.Findings = append(a.Findings, Finding{l, fmt.Sprintf(f, args...)})
+	a.Findings = append(a.Findings, Finding{l, fmt.Sprintf(T(f), args...)})
 }
 
 func backupLocation(bi *BootInfo, start int64) int64 {
@@ -209,7 +211,8 @@ func DeepScan(r *Reader, limit int64) []*Volume {
 }
 
 func isFat32Start(b []byte) bool {
-	return len(b) >= 8 && (b[0] == 0xF0 || b[0] >= 0xF8) && b[1] == 0xFF && b[2] == 0xFF &&
+	// A run of 0xFF (erased flash) must not pass for a FAT, hence b[0] != 0xFF.
+	return len(b) >= 8 && (b[0] == 0xF0 || b[0] >= 0xF8) && b[0] != 0xFF && b[1] == 0xFF && b[2] == 0xFF &&
 		b[3]&0x0F == 0x0F && le.Uint32(b[4:])&0x0FFFFFFF >= 0x0FFFFFF8
 }
 
@@ -280,8 +283,75 @@ outer:
 			csize *= 2
 		}
 	}
-	return &Geometry{FatOffsets: []int64{fat1, fat2}, FatBytes: fatBytes, DataOff: data, ClusterSize: csize,
+	g := &Geometry{FatOffsets: []int64{fat1, fat2}, FatBytes: fatBytes, DataOff: data, ClusterSize: csize,
 		ClusterCount: min(entries-2, (r.Size-data)/csize), RootClus: 2, Votes: total}
+	if total == 0 {
+		// Nothing confirms this is FAT32 at all: accept it only if files show up.
+		if g.ClusterCount < 1 {
+			return nil
+		}
+		if files, _, _ := Count(NewFatFSGeom(r, g).Tree(false)); files == 0 {
+			return nil
+		}
+	}
+	return g
+}
+
+// foreignFS names a filesystem that is fine but unknown to this computer.
+func foreignFS(r *Reader, at int64) string {
+	b := r.Read(at, 68<<10)
+	is := func(off int, magic string) bool {
+		return len(b) >= off+len(magic) && string(b[off:off+len(magic)]) == magic
+	}
+	switch {
+	case is(0x438, "\x53\xEF"):
+		return "ext4 (Linux)"
+	case is(0x400, "\x10\x20\xF5\xF2"):
+		return "F2FS (Android)"
+	case is(0, "XFSB"):
+		return "XFS (Linux)"
+	case is(0x10040, "_BHRfS_M"):
+		return "Btrfs (Linux)"
+	case is(0, "LUKS\xBA\xBE"):
+		return "LUKS (Linux)"
+	case is(0x20, "NXSB"):
+		return "APFS (Mac)"
+	case is(0x400, "H+\x00\x04"), is(0x400, "HX\x00\x05"):
+		return "HFS+ (Mac)"
+	}
+	return ""
+}
+
+// cameraCard recognises cards formatted by security cameras and DVRs.
+func cameraCard(r *Reader, a *Analysis) bool {
+	s := r.Read(0, 1024)
+	name := ""
+	switch {
+	case len(s) < 1024:
+		return false
+	case string(s[:5]) == "WFS0.":
+		name = string(s[:6])
+	case string(s[:4]) == "DHFS":
+		name = "Dahua DHFS"
+	case bytes.Contains(s, []byte("HIKVISION@HANGZHOU")):
+		name = "Hikvision"
+	}
+	a.WFS = OpenWFS(r)
+	if a.WFS != nil && name == "" {
+		name = "WFS"
+	}
+	if name == "" {
+		return false
+	}
+	a.Foreign, a.Layout, a.Sector0 = name, name, "security camera / DVR signature"
+	a.add(LvlOK, "This card is not broken: a security camera or DVR formatted it (%s). Computers cannot open that format, so they call it RAW.", name)
+	switch {
+	case a.WFS == nil:
+		a.add(LvlWarn, "SDNator cannot read this camera format by itself yet. Put the card back in the camera, or try the deep scan.")
+	case a.WFS.Version == "":
+		a.add(LvlWarn, "Sector 0 was overwritten, but the camera's video index is intact. `sdnator undo` can put sector 0 back from a repair backup.")
+	}
+	return true
 }
 
 func Analyze(r *Reader, scanLimit int64) *Analysis {
@@ -289,6 +359,10 @@ func Analyze(r *Reader, scanLimit int64) *Analysis {
 	s0 := r.Read(0, Sector)
 	if r.BadBytes > 0 {
 		a.add(LvlBad, "Sector 0 cannot be read — the card itself has read errors.")
+	}
+	if cameraCard(r, a) {
+		a.BadBytes = r.BadBytes
+		return a
 	}
 	if bytes.Equal(s0, make([]byte, len(s0))) {
 		a.Sector0 = "empty (all zeros)"
@@ -322,6 +396,9 @@ func Analyze(r *Reader, scanLimit int64) *Analysis {
 			v := probeVolume(r, p.StartLBA*Sector, p.Sectors*Sector, a, fmt.Sprintf("partition %d", p.Index), true)
 			if v != nil {
 				a.Volumes = append(a.Volumes, v)
+			} else if fs := foreignFS(r, p.StartLBA*Sector); fs != "" {
+				a.Foreign = fs
+				a.add(LvlOK, "Partition %d is healthy, but formatted as %s. This computer may not be able to open it.", p.Index, fs)
 			} else {
 				a.add(LvlBad, "Partition %d (%s) at sector %d: no readable boot sector (primary and backup).",
 					p.Index, p.TypeName(), p.StartLBA)
@@ -346,19 +423,23 @@ func Analyze(r *Reader, scanLimit int64) *Analysis {
 		}
 	}
 
-	if len(a.Volumes) == 0 {
+	if len(a.Volumes) == 0 && a.Foreign == "" {
 		a.add(LvlInfo, "Scanned the first %d MB for lost boot sectors.", scanLimit>>20)
 		for _, v := range DeepScan(r, scanLimit) {
 			a.Volumes = append(a.Volumes, v)
-			how := "boot sector"
+			how := "Found a lost %s volume at sector %d via its boot sector. The partition table no longer points to it → repairable."
 			if v.BackupOK && !v.PrimaryOK {
-				how = "backup copy"
+				how = "Found a lost %s volume at sector %d via its backup copy. The partition table no longer points to it → repairable."
 			}
-			a.add(LvlWarn, "Found a lost %s volume at sector %d via its %s. The partition table no longer points to it → repairable.",
-				v.FsType, v.Start/Sector, how)
+			a.add(LvlWarn, how, v.FsType, v.Start/Sector)
 		}
 	}
-	if len(a.Volumes) == 0 {
+	if len(a.Volumes) == 0 && a.Foreign == "" {
+		if a.Foreign = foreignFS(r, 0); a.Foreign != "" {
+			a.add(LvlOK, "The card is healthy, but formatted as %s. This computer may not be able to open it.", a.Foreign)
+		}
+	}
+	if len(a.Volumes) == 0 && a.Foreign == "" {
 		if g := RebuildFAT32(r, scanLimit); g != nil {
 			a.Volumes = append(a.Volumes, &Volume{FsType: "FAT32", Start: g.FatOffsets[0], Size: r.Size - g.FatOffsets[0],
 				Source: "rebuilt from FAT tables", Geom: g, BackupOff: -1})

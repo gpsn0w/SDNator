@@ -51,11 +51,11 @@ func OpenReader(path string) (*Reader, error) {
 	}
 	if err != nil {
 		f.Close()
-		return nil, fmt.Errorf("cannot get size of %s: %w", path, err)
+		return nil, fmt.Errorf(T("cannot get size of %s: %w"), path, err)
 	}
 	if r.Size <= 0 {
 		f.Close()
-		return nil, errors.New("no media in the reader (size is 0)")
+		return nil, errors.New(T("no media in the reader (size is 0)"))
 	}
 	return r, nil
 }

@@ -7,17 +7,17 @@ REPO="gpsn0w/SDNator"
 VERSION="${SDNATOR_VERSION:-latest}"
 
 say()  { printf '\033[36m==>\033[0m %s\n' "$1"; }
-die()  { printf '\033[31mError:\033[0m %s\n' "$1" >&2; exit 1; }
+die()  { printf '\033[31mГрешка:\033[0m %s\n' "$1" >&2; exit 1; }
 
 case "$(uname -s)" in
   Darwin) os=darwin ;;
   Linux)  os=linux ;;
-  *) die "unsupported system $(uname -s) — on Windows use: irm https://raw.githubusercontent.com/$REPO/main/install.ps1 | iex" ;;
+  *) die "тази система не се поддържа ($(uname -s)) — за Windows: irm https://raw.githubusercontent.com/$REPO/main/install.ps1 | iex" ;;
 esac
 case "$(uname -m)" in
   x86_64|amd64) arch=amd64 ;;
   arm64|aarch64) arch=arm64 ;;
-  *) die "unsupported CPU $(uname -m)" ;;
+  *) die "този процесор не се поддържа ($(uname -m))" ;;
 esac
 
 asset="sdnator-$os-$arch"
@@ -29,11 +29,11 @@ fi
 
 tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
-say "Downloading $asset"
+say "Свалям $asset"
 if command -v curl >/dev/null 2>&1; then
-  curl -fL --progress-bar "$url" -o "$tmp" || die "download failed ($url)"
+  curl -fL --progress-bar "$url" -o "$tmp" || die "свалянето не успя ($url)"
 else
-  wget -q --show-progress "$url" -O "$tmp" || die "download failed ($url)"
+  wget -q --show-progress "$url" -O "$tmp" || die "свалянето не успя ($url)"
 fi
 chmod +x "$tmp"
 
@@ -49,16 +49,16 @@ fi
 if [ -d "$dest" ] && [ -w "$dest" ]; then
   mv "$tmp" "$dest/sdnator"
 elif command -v sudo >/dev/null 2>&1; then
-  say "Installing to $dest (your password may be asked)"
+  say "Инсталирам в $dest (може да поиска паролата ти)"
   sudo mv "$tmp" "$dest/sdnator"
 else
   dest="$HOME/.local/bin"
   mkdir -p "$dest"
   mv "$tmp" "$dest/sdnator"
-  case ":$PATH:" in *":$dest:"*) ;; *) say "Add $dest to your PATH" ;; esac
+  case ":$PATH:" in *":$dest:"*) ;; *) say "Добави $dest към PATH" ;; esac
 fi
 trap - EXIT
 [ "$os" = darwin ] && xattr -d com.apple.quarantine "$dest/sdnator" 2>/dev/null || true
 
-printf '\n\033[32m✔ SDNator %s installed to %s/sdnator\033[0m\n\n' "$("$dest/sdnator" version 2>/dev/null || echo)" "$dest"
-printf 'Insert the broken card and run:\n\n    \033[1msudo sdnator\033[0m\n\n'
+printf '\n\033[32m✔ SDNator %s е инсталиран в %s/sdnator\033[0m\n\n' "$("$dest/sdnator" version 2>/dev/null || echo)" "$dest"
+printf 'Сложи картата и пусни:\n\n    \033[1msudo sdnator\033[0m\n\n'

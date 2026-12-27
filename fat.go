@@ -35,6 +35,7 @@ type ExtractStats struct {
 	Files, Dirs, Deleted, Partial, Failed int
 	Bytes                                 int64
 	Problems                              []string
+	Err                                   error `json:"-"` // the output disk failed or is full
 }
 
 func (s *ExtractStats) note(m string) {
@@ -347,6 +348,9 @@ func (fs *FS) Extract(root *Entry, outDir, delDir string, progress func(files in
 		f, err := os.Create(path)
 		if err != nil {
 			st.Failed++
+			if isNoSpace(err) {
+				st.Err = err
+			}
 			st.note(fmt.Sprintf("%s: %v", path, err))
 			return
 		}
@@ -354,7 +358,12 @@ func (fs *FS) Extract(root *Entry, outDir, delDir string, progress func(files in
 			off, ln := run[0], run[1]
 			for ln > 0 && remaining > 0 {
 				n := min(ln, 4<<20, remaining)
-				f.Write(fs.r.Read(off, int(n)))
+				if _, err := f.Write(fs.r.Read(off, int(n))); err != nil {
+					f.Close()
+					os.Remove(path)
+					st.Err = err
+					return
+				}
 				off += n
 				ln -= n
 				remaining -= n
@@ -379,13 +388,13 @@ func (fs *FS) Extract(root *Entry, outDir, delDir string, progress func(files in
 			st.Partial++
 			var why []string
 			if remaining > 0 {
-				why = append(why, fmt.Sprintf("%d bytes missing", remaining))
+				why = append(why, fmt.Sprintf(T("%d bytes missing"), remaining))
 			}
 			if !intact && !e.Deleted {
-				why = append(why, "broken cluster chain (rest guessed)")
+				why = append(why, T("broken cluster chain (rest guessed)"))
 			}
 			if bad > 0 {
-				why = append(why, fmt.Sprintf("%d unreadable bytes zero-filled", bad))
+				why = append(why, fmt.Sprintf(T("%d unreadable bytes zero-filled"), bad))
 			}
 			rel, _ := filepath.Rel(outDir, path)
 			st.note(rel + ": " + strings.Join(why, ", "))
@@ -394,6 +403,9 @@ func (fs *FS) Extract(root *Entry, outDir, delDir string, progress func(files in
 	var walk func(d *Entry, rel string, inDel bool)
 	walk = func(d *Entry, rel string, inDel bool) {
 		for _, ch := range d.Children {
+			if st.Err != nil {
+				return
+			}
 			del := inDel || ch.Deleted
 			if del && delDir == "" {
 				continue

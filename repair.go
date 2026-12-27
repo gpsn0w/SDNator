@@ -28,10 +28,15 @@ type Fix struct {
 
 func PlanRepair(r *Reader, a *Analysis) []Fix {
 	var fixes []Fix
+	if a.Foreign != "" {
+		return nil // not broken: writing would only destroy it
+	}
 	s0 := r.Read(0, Sector)
 	for _, v := range a.Volumes {
 		if v.Geom != nil {
-			fixes = append(fixes, rebuildFat32Fix(r, v.Geom))
+			if v.Geom.Votes > 0 { // never write a guessed cluster size
+				fixes = append(fixes, rebuildFat32Fix(r, v.Geom))
+			}
 			continue
 		}
 		if v.PrimaryOK || !v.BackupOK || v.BackupOff < 0 {
@@ -41,16 +46,16 @@ func PlanRepair(r *Reader, a *Analysis) []Fix {
 		at, from := v.Start/Sector, v.BackupOff/Sector
 		switch bi.FsType {
 		case "FAT32":
-			fixes = append(fixes, Fix{"Restore FAT32 boot sector",
-				fmt.Sprintf("Copy the intact backup (sector %d) over the damaged boot sector at sector %d.", from, at),
+			fixes = append(fixes, Fix{T("Restore FAT32 boot sector"),
+				fmt.Sprintf(T("Copy the intact backup (sector %d) over the damaged boot sector at sector %d."), from, at),
 				[]Write{{v.Start, r.Read(v.BackupOff, int(3*bi.Bps))}}})
 		case "exFAT":
-			fixes = append(fixes, Fix{"Restore exFAT boot region",
-				fmt.Sprintf("Copy the 12-sector backup boot region over the damaged main region at sector %d.", at),
+			fixes = append(fixes, Fix{T("Restore exFAT boot region"),
+				fmt.Sprintf(T("Copy the 12-sector backup boot region over the damaged main region at sector %d."), at),
 				[]Write{{v.Start, r.Read(v.BackupOff, int(12*bi.Bps))}}})
 		case "NTFS":
-			fixes = append(fixes, Fix{"Restore NTFS boot sector",
-				fmt.Sprintf("Copy the backup boot sector from the end of the volume to sector %d.", at),
+			fixes = append(fixes, Fix{T("Restore NTFS boot sector"),
+				fmt.Sprintf(T("Copy the backup boot sector from the end of the volume to sector %d."), at),
 				[]Write{{v.Start, r.Read(v.BackupOff, int(bi.Bps))}}})
 		}
 	}
@@ -77,10 +82,10 @@ func PlanRepair(r *Reader, a *Analysis) []Fix {
 		var desc []string
 		for _, v := range lost[:min(4, len(lost))] {
 			parts = append(parts, MBRPart{MBRTypeFor(v.FsType), v.Start / Sector, min(v.Size, r.Size-v.Start) / Sector})
-			desc = append(desc, fmt.Sprintf("%s @ sector %d", v.FsType, v.Start/Sector))
+			desc = append(desc, fmt.Sprintf(T("%s @ sector %d"), v.FsType, v.Start/Sector))
 		}
-		fixes = append(fixes, Fix{"Rebuild partition table",
-			"Write a new MBR pointing to the volume(s) found: " + strings.Join(desc, ", ") + ".",
+		fixes = append(fixes, Fix{T("Rebuild partition table"),
+			T("Write a new MBR pointing to the volume(s) found: ") + strings.Join(desc, ", ") + ".",
 			[]Write{{0, BuildMBR(s0, parts)}}})
 	}
 	return fixes
@@ -100,15 +105,17 @@ func rebuildFat32Fix(r *Reader, g *Geometry) Fix {
 	if start > 0 {
 		ws = append([]Write{{0, BuildMBR(r.Read(0, Sector), []MBRPart{{0x0C, start, total}})}}, ws...)
 	}
-	return Fix{"Rebuild FAT32 boot sector + partition table",
-		fmt.Sprintf("Write a new FAT32 boot sector at sector %d (FAT at %d, %s clusters) and an MBR pointing to it.",
+	return Fix{T("Rebuild FAT32 boot sector + partition table"),
+		fmt.Sprintf(T("Write a new FAT32 boot sector at sector %d (FAT at %d, %s clusters) and an MBR pointing to it."),
 			start, fat1, human(g.ClusterSize)), ws}
 }
 
 type RepairResult struct {
+	Device   string
 	Backup   string
 	Written  int64
 	Verified bool
+	Partial  bool // the card kept some of the changes
 	Err      error
 }
 
@@ -116,25 +123,27 @@ func ApplyRepair(devPath string, r *Reader, fixes []Fix, backupDir string) Repai
 	os.MkdirAll(backupDir, 0o755)
 	stamp := time.Now().Format("20060102_150405")
 	bpath := filepath.Join(backupDir, "repair-backup-"+stamp+".bin")
-	type region struct {
-		Offset, Length, BackupPos int64
-		Fix                       string
-	}
-	var regions []region
+	var regions []backupRegion
+	var old []Write
 	var buf bytes.Buffer
 	for _, fx := range fixes {
 		for _, w := range fx.Writes {
-			regions = append(regions, region{w.Off, int64(len(w.Data)), int64(buf.Len()), fx.Title})
-			buf.Write(r.Read(w.Off, len(w.Data)))
+			before := r.Read(w.Off, len(w.Data))
+			old = append(old, Write{w.Off, before})
+			regions = append(regions, backupRegion{w.Off, int64(len(w.Data)), int64(buf.Len()), fx.Title})
+			buf.Write(before)
 		}
 	}
-	res := RepairResult{Backup: bpath}
+	res := RepairResult{Device: devPath, Backup: bpath}
 	if err := os.WriteFile(bpath, buf.Bytes(), 0o644); err != nil {
-		res.Err = fmt.Errorf("cannot save backup, nothing written: %w", err)
+		res.Err = fmt.Errorf(T("cannot save backup, nothing written: %w"), err)
 		return res
 	}
-	meta, _ := json.MarshalIndent(map[string]any{"device": devPath, "created": stamp, "regions": regions}, "", "  ")
-	os.WriteFile(bpath+".json", meta, 0o644)
+	meta, _ := json.MarshalIndent(backupMeta{stamp, devPath, r.Size, regions}, "", "  ")
+	if err := os.WriteFile(bpath+".json", meta, 0o644); err != nil {
+		res.Err = fmt.Errorf(T("cannot save backup, nothing written: %w"), err)
+		return res
+	}
 
 	r.Close()
 	ws, err := OpenForWrite(devPath)
@@ -168,5 +177,6 @@ func ApplyRepair(devPath string, r *Reader, fixes []Fix, backupDir string) Repai
 			}
 		}
 	}
+	res.Partial = !res.Verified && !sameOnMedia(rr, old)
 	return res
 }

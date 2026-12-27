@@ -94,4 +94,4 @@ func prepareWrite(path string) func() {
 	}
 }
 
-func elevationHint() string { return "Run it again with sudo:  sudo sdnator" }
+func elevationHint() string { return T("Run it again with sudo:  sudo sdnator") }
